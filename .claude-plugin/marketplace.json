@@ -1,0 +1,12 @@
+{
+  "name": "claude-tmux-sessions",
+  "owner": { "name": "warleycsilva" },
+  "plugins": [
+    {
+      "name": "tmux-sessions",
+      "source": "./plugin",
+      "description": "/sessions (alias /ss): panel of Claude tmux sessions with state, summary, time, RC and colored logs. Read-only.",
+      "version": "0.1.1"
+    }
+  ]
+}

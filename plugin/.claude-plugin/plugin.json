@@ -1,0 +1,6 @@
+{
+  "name": "tmux-sessions",
+  "version": "0.1.1",
+  "description": "/sessions panel (alias /ss): Claude tmux sessions with state, summary, time, Remote Control and colored logs. Read-only.",
+  "types": "./types/index.d.ts"
+}

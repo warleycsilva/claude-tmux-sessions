@@ -1,0 +1,5 @@
+work output line
+────────────────────────────────────────
+❯ unsent draft text
+────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

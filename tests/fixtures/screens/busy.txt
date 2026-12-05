@@ -1,0 +1,6 @@
+work output line
+✢ Working… (1m 2s)
+────────────────────────────────────────
+❯ 
+────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle) · esc to interrupt

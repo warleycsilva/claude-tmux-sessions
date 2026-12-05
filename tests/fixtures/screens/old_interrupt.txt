@@ -1,0 +1,6 @@
+old text: esc to interrupt shows up here
+more
+────────────────────────────────────────
+❯ 
+────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)
