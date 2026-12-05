@@ -12,6 +12,7 @@ from typing import Optional
 
 from .. import collect as C
 from ..ansi import use_color
+from ..model import SCHEMA_VERSION
 from ..redact import redact
 from .follow import follow
 from .model import HugeLine, LogEvent, Marker, Stats
@@ -69,7 +70,7 @@ def build_filter(a) -> Filter:
 
 
 def _lines_json(src, info, events, page, stats, tail) -> list:
-    hdr = {"type": "header", "name": info.name, "source": src.kind, "sizeBytes": os.path.getsize(src.path) if src.path else None,
+    hdr = {"type": "header", "schemaVersion": SCHEMA_VERSION, "name": info.name, "source": src.kind, "sizeBytes": os.path.getsize(src.path) if src.path else None,
            "rc": bool(info.claude and info.claude.rc), "page": page, "tail": tail}
     out = [json.dumps(hdr, ensure_ascii=False)]
     out += [json.dumps(e.to_json(), ensure_ascii=False) for e in events]
@@ -123,7 +124,8 @@ def run_logs(a, deps, out, err) -> int:
                 print(l, file=out)
             return 0
         print(render_header(src, info, theme), file=out)
-        print(theme.p.dim("no transcript; showing the tmux scrollback, not separated by sender"), file=out)
+        note = "no transcript; showing the tmux scrollback, not separated by sender" if src.pane_id else "no transcript found for this session"
+        print(theme.p.dim(note), file=out)
         for l in lines[-a.tail:]:
             print(theme.p.dim(l), file=out)
         return 0
@@ -144,7 +146,7 @@ def run_logs(a, deps, out, err) -> int:
         return 0
     expand = {x for x in a.expand.split(",") if x}
     if a.json:
-        print(json.dumps({"type": "header", "name": info.name, "source": src.kind, "page": a.page}), file=out)
+        print(json.dumps({"type": "header", "schemaVersion": SCHEMA_VERSION, "name": info.name, "source": src.kind, "page": a.page}), file=out)
         for e in evs:
             print(json.dumps(e.to_json(), ensure_ascii=False), file=out)
         out.flush()

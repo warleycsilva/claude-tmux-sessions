@@ -7,13 +7,25 @@ from typing import Iterator, Union
 from .model import HugeLine
 
 
+def _read_at(fd: int, n: int, offset: int) -> bytes:
+    """Positional read without os.pread, which Windows does not have."""
+    os.lseek(fd, offset, os.SEEK_SET)
+    out = b""
+    while len(out) < n:
+        chunk = os.read(fd, n - len(out))
+        if not chunk:
+            break
+        out += chunk
+    return out
+
+
 def iter_lines_reverse(path, block: int = 65536, max_line: int = 8 << 20) -> Iterator[Union[bytes, HugeLine]]:
-    fd = os.open(path, os.O_RDONLY)
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_BINARY", 0))
     try:
         size = os.fstat(fd).st_size
         if size == 0:
             return
-        last = os.pread(fd, 1, size - 1)
+        last = _read_at(fd, 1, size - 1)
         drop_first = last != b"\n"
         pos = size
         carry: list[bytes] = []  # pieces in reverse file order
@@ -34,7 +46,7 @@ def iter_lines_reverse(path, block: int = 65536, max_line: int = 8 << 20) -> Ite
         while pos > 0:
             n = min(block, pos)
             pos -= n
-            data = os.pread(fd, n, pos)
+            data = _read_at(fd, n, pos)
             pieces = data.split(b"\n")
             # last piece joins the carry (its line continues into already-read bytes)
             tail = pieces[-1]

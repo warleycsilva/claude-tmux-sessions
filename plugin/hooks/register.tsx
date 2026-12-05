@@ -13,16 +13,24 @@ const logFilter = atom({ plugin: 'tmux-sessions', key: 'logFilter' } as const, {
 })
 
 const HELP_TEXT = [
-  'Claude tmux sessions (read-only)',
+  'Claude Code sessions (read-only)',
   '  /sessions (alias /ss)          list all sessions',
   '  /sessions <filter>             filter by part of the name (accepts *)',
   '  /sessions <name>               session detail',
   '  /sessions logs <name> [opts]   colored conversation (--tail N, --only user,claude,system,tools, --tools expanded, --search TEXT, --errors, --thinking, --page P)',
-  '  Run roots: TMUX_SESSIONS_RUN_ROOTS (colon-separated, default ~/projects)',
+  '  Run roots: TMUX_SESSIONS_RUN_ROOTS (path-separator separated, default ~/projects)',
 ].join('\n')
 
 async function cli($: any, args: string[]): Promise<string> {
-  const r = await $.process.run(['python3', `${$.plugin.root}/bin/tmux-sessions`, ...args], { timeoutMs: 15000 })
+  const run = (python: string) => $.process.run([python, `${$.plugin.root}/bin/tmux-sessions`, ...args], { timeoutMs: 15000 })
+  // Native Windows usually has `python` rather than `python3`. 9009 and 127 mean the command was not found.
+  let r: any
+  try {
+    r = await run('python3')
+  } catch {
+    r = undefined
+  }
+  if (!r || r.exitCode === 9009 || r.exitCode === 127) r = await run('python')
   if (r.exitCode !== 0) throw new Error((r.stderr || r.stdout || `exited with ${r.exitCode}`).split('\n')[0].slice(0, 200))
   return r.stdout
 }
@@ -58,7 +66,7 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const spec = {
       name: 'sessions',
-      description: 'Claude tmux sessions: state, summary, time, RC and logs',
+      description: 'Claude Code sessions: state, reason, cost, context and logs',
       argumentHint: '[filter | name | logs <name>]',
       immediate: true,
     } as const

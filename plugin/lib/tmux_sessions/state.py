@@ -41,6 +41,33 @@ def _draft(lines: list[str]) -> bool:
     return False
 
 
+def screen_dialog(status: Optional[str], screen: str) -> Optional[str]:
+    """Name of a dialog that is actually visible on the screen right now, else None."""
+    lines = _lines(screen)
+    name = _dialog_name(lines)
+    if not name:
+        return None
+    footer = "\n".join(lines[-4:])
+    if status == "waiting" or "Enter to continue" in footer or "Esc to cancel" in footer:
+        return name
+    return None
+
+
+def screen_busy(screen: str) -> bool:
+    return any("esc to interrupt" in l for l in _lines(screen)[-4:])
+
+
+def classify_registry(status: Optional[str], waiting_for: Optional[str]) -> SessionState:
+    """State of a session without a tmux screen: only the registry is available."""
+    if status == "busy":
+        return SessionState("active")
+    if status == "waiting":
+        return SessionState("waiting", waiting_for)
+    if status == "idle":
+        return SessionState("idle")
+    return SessionState("unknown")
+
+
 def classify(status: Optional[str], screen: str, pane_command: str, has_claude: bool = True) -> SessionState:
     lines = _lines(screen)
     if not has_claude:

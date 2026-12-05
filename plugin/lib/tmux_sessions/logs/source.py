@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import json
 import os
-import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
+
+from ..paths import find_transcript, slug  # noqa: F401  (slug re-exported)
 
 
 @dataclass
@@ -22,10 +23,6 @@ class SubagentRef:
     path: Path
     description: str
     agent_type: Optional[str]
-
-
-def slug(cwd: str) -> str:
-    return re.sub(r"[^A-Za-z0-9]", "-", cwd)
 
 
 def _last_title(path: Path) -> Optional[str]:
@@ -67,7 +64,7 @@ def subagents(transcript: Path) -> dict:
         return res
     for meta in d.glob("agent-*.meta.json"):
         try:
-            m = json.loads(meta.read_text())
+            m = json.loads(meta.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
         tid = m.get("toolUseId")
@@ -82,9 +79,9 @@ def resolve_source(info, deps) -> LogSource:
     c = info.claude
     pane_id = info.pane.id if info.pane else None
     sid = c.session_id if c else None
-    if sid and info.cwd:
-        p = home / "projects" / slug(info.cwd) / f"{sid}.jsonl"
-        if p.exists():
+    if sid:
+        p = find_transcript(home, sid, info.cwd or "")
+        if p:
             return LogSource("transcript", p, sid, pane_id)
     titles = {t for t in ((c.name if c else None), info.name) if t}
     cwds = []

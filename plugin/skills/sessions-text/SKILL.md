@@ -1,11 +1,11 @@
 ---
 name: sessions-text
-description: Lists Claude tmux sessions (state, summary, time, RC). Use when asked which sessions are running or idle, or for a session's logs in text mode.
+description: Lists Claude Code sessions, in tmux or not (state, reason, cost, context, time, RC). Use when asked which sessions are running, waiting or idle, what they cost, or for a session's logs in text mode.
 argument-hint: "[filter | name | logs <name>]"
 allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/tmux-sessions:*)
 ---
 
-Current tmux session output (read-only):
+Current session output (read-only). A `~` marks estimated cost and approximate context use:
 
 !`${CLAUDE_PLUGIN_ROOT}/bin/tmux-sessions list --color never`
 

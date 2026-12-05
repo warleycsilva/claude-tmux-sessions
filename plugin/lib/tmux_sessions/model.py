@@ -5,6 +5,8 @@ import dataclasses
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
+SCHEMA_VERSION = 1
+
 
 @dataclass
 class PaneInfo:
@@ -23,6 +25,7 @@ class ClaudeInfo:
     status_updated_at: Optional[int]
     etime_sec: Optional[int]
     rc: bool
+    rc_known: bool = True
 
 
 @dataclass
@@ -59,6 +62,21 @@ class SessionInfo:
     screen_tail: Optional[list] = None
     cwd: Optional[str] = None
     last_activity: int = 0
+    # added in schemaVersion 1
+    source: str = "tmux"  # tmux | registry
+    reason: str = "unknown"
+    reason_source: str = "none"
+    pending_tools: list = field(default_factory=list)
+    queued_prompts: Optional[int] = None
+    duration_sec: Optional[int] = None
+    duration_source: Optional[str] = None
+    idle_sec: Optional[int] = None
+    cost: Optional[dict] = None
+    context: Optional[dict] = None
+    subagents: Optional[dict] = None
+    branch_source: Optional[str] = None  # git | transcript
+    files: list = field(default_factory=list)
+    files_total: int = 0
 
 
 def _camel(key: str) -> str:

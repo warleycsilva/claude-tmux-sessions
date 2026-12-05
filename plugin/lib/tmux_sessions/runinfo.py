@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Optional
 
 from .model import StatusFile
+from .paths import basename
 from .redact import redact
 
 
@@ -42,7 +43,7 @@ def _clean_start_command(cmd: str) -> Optional[str]:
 def parse_script(script: Path) -> tuple[Optional[str], Optional[str], Optional[str]]:
     """Return (worktree, task_path, claude_name) from a start script."""
     try:
-        text = script.read_text(errors="replace")
+        text = script.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return None, None, None
     wt = None
@@ -103,7 +104,7 @@ def resolve_run(name: str, claude_name: Optional[str], pane, roots: list[Path]) 
 
 def task_heading(path: Path) -> Optional[str]:
     try:
-        with open(path, errors="replace") as f:
+        with open(path, encoding="utf-8", errors="replace") as f:
             for line in f:
                 line = line.strip()
                 if not line:
@@ -126,7 +127,7 @@ def status_files(run_dir: Path, role: Optional[str]) -> list[StatusFile]:
         first = None
         if n.startswith("DONE"):
             try:
-                first = _cut(redact(p.read_text(errors="replace").strip().splitlines()[0]), 60) if p.stat().st_size else ""
+                first = _cut(redact(p.read_text(encoding="utf-8", errors="replace").strip().splitlines()[0]), 60) if p.stat().st_size else ""
             except (OSError, IndexError):
                 first = ""
         res.append(StatusFile(n, int(p.stat().st_mtime), first))
@@ -137,7 +138,7 @@ def git_branch(cwd: str) -> Optional[str]:
     if not cwd or not os.path.isdir(cwd):
         return None
     try:
-        r = subprocess.run(["git", "-C", cwd, "branch", "--show-current"], capture_output=True, text=True, timeout=2)
+        r = subprocess.run(["git", "-C", cwd, "branch", "--show-current"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=2)
         return r.stdout.strip() or None
     except (OSError, subprocess.TimeoutExpired):
         return None
@@ -153,7 +154,7 @@ def summarize(run: Optional[RunInfo], cwd: str, branch: Optional[str], fallback:
         if h:
             return _cut(redact(h))
     if cwd:
-        base = os.path.basename(cwd.rstrip("/"))
+        base = basename(cwd)
         if base:
             return _cut(redact(f"{base} @ {branch}" if branch else base))
     return _cut(redact(fallback))

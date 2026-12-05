@@ -5,8 +5,8 @@
     {
       "name": "tmux-sessions",
       "source": "./plugin",
-      "description": "/sessions (alias /ss): panel of Claude tmux sessions with state, summary, time, RC and colored logs. Read-only.",
-      "version": "0.1.1"
+      "description": "/sessions (alias /ss): panel of Claude Code sessions, in tmux or not, with state and reason, cost, context and colored logs. Read-only.",
+      "version": "0.2.0"
     }
   ]
 }
