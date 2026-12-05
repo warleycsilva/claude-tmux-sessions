@@ -10,7 +10,11 @@ SEP = "<|>"
 
 
 class TmuxUnavailable(RuntimeError):
-    pass
+    """tmux is there but could not be queried."""
+
+
+class TmuxAbsent(TmuxUnavailable):
+    """No tmux binary or no tmux server. tmux is optional, so the core carries on without it."""
 
 
 @dataclass
@@ -53,13 +57,15 @@ class Tmux:
         if not args or args[0] not in ALLOWED:
             raise PermissionError(f"tmux subcommand not allowed: {args[:1]}")
         try:
-            r = self.runner([self.binary, *args], capture_output=True, text=True, timeout=3)
-        except (FileNotFoundError, subprocess.TimeoutExpired) as e:
+            r = self.runner([self.binary, *args], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=3)
+        except subprocess.TimeoutExpired as e:
             raise TmuxUnavailable(str(e)) from e
+        except OSError as e:
+            raise TmuxAbsent(str(e)) from e
         if r.returncode != 0:
             err = (r.stderr or "").strip()
             if "no server" in err or "error connecting" in err or "failed to connect" in err:
-                raise TmuxUnavailable(err)
+                raise TmuxAbsent(err)
             raise RuntimeError(err or f"tmux exited {r.returncode}")
         return r.stdout
 

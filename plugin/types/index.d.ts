@@ -1,8 +1,11 @@
-export type ClaudeJson = { pid: number; sessionId: string; name: string | null; status: string | null; statusUpdatedAt: number | null; etimeSec: number | null; rc: boolean }
+export type ClaudeJson = { pid: number; sessionId: string; name: string | null; status: string | null; statusUpdatedAt: number | null; etimeSec: number | null; rc: boolean; rcKnown?: boolean }
+export type CostJson = { usd: number | null; estimated: boolean; incomplete: boolean; source: string }
+export type ContextJson = { approximate: boolean; tokens: number; assumedWindow: number | null; percent: number | null }
+export type SubagentsJson = { total: number; running: number; completed: number; failed: number; asyncLaunched: number; unknown: number; items: { state: string; description: string; id: string | null }[] }
 export type SessionJson = {
   name: string
   createdAt: number
-  state: 'active' | 'waiting' | 'idle' | 'no-claude'
+  state: 'active' | 'waiting' | 'idle' | 'unknown' | 'no-claude'
   stateDetail: string | null
   summary: string
   claude: ClaudeJson | null
@@ -14,6 +17,16 @@ export type SessionJson = {
   cwd: string | null
   transcript: { path: string; sizeBytes: number; mtime: number } | null
   screenTail?: string[]
+  pane?: { id: string } | null
+  reason?: string
+  reasonSource?: string
+  durationSec?: number | null
+  idleSec?: number | null
+  cost?: CostJson | null
+  context?: ContextJson | null
+  subagents?: SubagentsJson | null
+  files?: string[]
+  filesTotal?: number
 }
 export type LogEventJson = {
   seq: number

@@ -22,8 +22,9 @@ def main():
     infos = C.collect(deps=deps)
     dt = time.time() - t
     names = subprocess.run(["tmux", "ls", "-F", "#{session_name}"], capture_output=True, text=True).stdout.split()
-    print(f"[listing] tmux ls={len(names)} listed={len(infos)} time={dt:.2f}s")
-    print("[listing] missing:", sorted(set(names) - {i.name for i in infos}), "extra:", sorted({i.name for i in infos} - set(names)))
+    in_tmux = {i.name for i in infos if i.source == "tmux"}
+    print(f"[listing] tmux ls={len(names)} listed={len(in_tmux)} outside tmux={len(infos) - len(in_tmux)} time={dt:.2f}s")
+    print("[listing] missing:", sorted(set(names) - in_tmux), "extra:", sorted(in_tmux - set(names)))
     # independent RC check: walk the process tree from pane pid, tokenized cmdline before '--'
     mism = 0
     for i in infos:
@@ -41,7 +42,7 @@ def main():
             mism += 1
         print(f"[rc] {i.name} json={i.claude.rc} indep={indep}")
     print(f"[rc] mismatches={mism}")
-    print("[states]", {k: sum(1 for i in infos if i.state == k) for k in ("active", "waiting", "idle", "no-claude")})
+    print("[states]", {k: sum(1 for i in infos if i.state == k) for k in ("active", "waiting", "idle", "unknown", "no-claude")})
     # L1/L2/L4
     raw_tot, fin_tot = {}, {}
     kinds_all, unknown_all = {}, {}

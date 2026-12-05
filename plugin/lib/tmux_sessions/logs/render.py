@@ -77,6 +77,8 @@ def _result_line(r: LogEvent, t: Theme) -> str:
 def render_header(src, info, theme: Theme, extra: str = "") -> str:
     p = theme.p
     where = {"transcript": "transcript", "transcript-by-title": "transcript (by title)", "screen": "screen (approximate)"}[src.kind]
+    if src.kind == "screen" and not src.pane_id:
+        where = "no transcript"
     size = ""
     if src.path:
         try:

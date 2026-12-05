@@ -7,7 +7,7 @@ from typing import Mapping, Optional
 # Okabe-Ito palette (hex, 256-color fallback)
 PALETTE = {
     "active": ("#009E73", 36), "waiting": ("#E69F00", 214), "idle": ("#999999", 245),
-    "no-claude": ("#D55E00", 166), "rc": ("#56B4E9", 74), "user": ("#0072B2", 32),
+    "no-claude": ("#D55E00", 166), "unknown": ("#CC79A7", 175), "rc": ("#56B4E9", 74), "user": ("#0072B2", 32),
     "assistant": ("#009E73", 36), "system": ("#E69F00", 214), "tool": ("#8A8A8A", 245),
     "error": ("#D55E00", 166), "dim": ("#6C6C6C", 242),
 }

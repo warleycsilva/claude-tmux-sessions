@@ -7,6 +7,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
+from . import procs
+from .procs import proc_starttime  # noqa: F401  (re-exported)
+
 
 @dataclass
 class RegistryEntry:
@@ -18,6 +21,9 @@ class RegistryEntry:
     status_updated_at: Optional[int]
     proc_start: Optional[str]
     tmux_target: Optional[str]
+    started_at: Optional[int] = None
+    updated_at: Optional[int] = None
+    waiting_for: Optional[str] = None
 
 
 def pane_id_of(target: Optional[str]) -> Optional[str]:
@@ -27,17 +33,8 @@ def pane_id_of(target: Optional[str]) -> Optional[str]:
     return m.group(1) if m else None
 
 
-def proc_starttime(pid: int, proc: Path) -> Optional[str]:
-    try:
-        raw = (proc / str(pid) / "stat").read_text()
-    except OSError:
-        return None
-    rest = raw[raw.rfind(")") + 2:].split()
-    # field 22 overall; rest begins at field 3 -> index 19
-    return rest[19] if len(rest) > 19 else None
-
-
-def load_registry(claude_home: Path, proc: Path) -> list[RegistryEntry]:
+def load_registry(claude_home: Path, proc: Optional[Path] = None) -> list[RegistryEntry]:
+    system = procs.backend(proc)
     out: list[RegistryEntry] = []
     sdir = Path(claude_home) / "sessions"
     if not sdir.is_dir():
@@ -46,17 +43,14 @@ def load_registry(claude_home: Path, proc: Path) -> list[RegistryEntry]:
         if f.name.endswith(".key"):
             continue
         try:
-            d = json.loads(f.read_text())
+            d = json.loads(f.read_text(encoding="utf-8"))
             pid = int(d["pid"])
         except (OSError, ValueError, KeyError, TypeError):
             continue
-        if not (Path(proc) / str(pid)).exists():
-            continue
         ps = d.get("procStart")
-        if ps is not None:
-            if proc_starttime(pid, Path(proc)) != str(ps):
-                continue
-        out.append(RegistryEntry(
+        if not system.alive(pid) or not system.same_process(pid, ps, d.get("startedAt")):
+            continue
+        out.append(RegistryEntry(  # socket paths in the file are deliberately not read
             pid=pid,
             session_id=str(d.get("sessionId") or ""),
             cwd=str(d.get("cwd") or ""),
@@ -65,5 +59,8 @@ def load_registry(claude_home: Path, proc: Path) -> list[RegistryEntry]:
             status_updated_at=d.get("statusUpdatedAt"),
             proc_start=str(ps) if ps is not None else None,
             tmux_target=d.get("tmux"),
+            started_at=d.get("startedAt"),
+            updated_at=d.get("updatedAt"),
+            waiting_for=d.get("waitingFor") if isinstance(d.get("waitingFor"), str) else None,
         ))
     return out

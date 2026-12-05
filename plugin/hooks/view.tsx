@@ -6,6 +6,7 @@ export const COLORS = {
   waiting: '#E69F00',
   idle: '#999999',
   'no-claude': '#D55E00',
+  unknown: '#CC79A7',
   rc: '#56B4E9',
   user: '#0072B2',
   assistant: '#009E73',
@@ -14,7 +15,7 @@ export const COLORS = {
   error: '#D55E00',
 } as const
 
-export const ICON = { active: '●', waiting: '◐', idle: '○', 'no-claude': '✕' } as const
+export const ICON = { active: '●', waiting: '◐', idle: '○', 'no-claude': '✕', unknown: '?' } as const
 
 type UI = { Box: any; Text: any; Button: any }
 export type ListHandlers = { onOpen: (name: string) => void; onRefresh: () => void; onClose: () => void }
@@ -45,22 +46,35 @@ export function stateLabel(s: SessionJson): string {
   if (s.state === 'active') return 'active'
   if (s.state === 'waiting') return d ? `waiting: ${d}` : 'waiting'
   if (s.state === 'idle') return d && d.startsWith('draft') ? 'idle (draft)' : 'idle'
+  if (s.state === 'unknown') return 'unknown'
   return d ? `no claude (${d})` : 'no claude'
+}
+
+export function costLabel(c: SessionJson['cost']): string {
+  if (!c || c.usd == null) return '?'
+  return (c.estimated ? '~' : '') + '$' + c.usd.toFixed(2) + (c.incomplete ? '+' : '')
+}
+
+export function contextBar(c: SessionJson['context']): string {
+  if (!c || c.percent == null) return 'unavailable'
+  const full = Math.min(20, Math.round(c.percent / 5))
+  return `[${'█'.repeat(full)}${'░'.repeat(20 - full)}] ~${Math.round(c.percent)}% (approximate)`
 }
 
 export function footerText(list: SessionJson[]): string {
   const c = (k: string) => list.filter(s => s.state === k).length
   const n = list.length
-  return `${n} ${n === 1 ? 'session' : 'sessions'} · ${c('active')} active · ${c('waiting')} waiting · ${c('idle')} idle · ${c('no-claude')} no claude`
+  const text = `${n} ${n === 1 ? 'session' : 'sessions'} · ${c('active')} active · ${c('waiting')} waiting · ${c('idle')} idle · ${c('no-claude')} no claude`
+  return c('unknown') ? `${text} · ${c('unknown')} unknown` : text
 }
 
-const home = (p: string | null) => (p ? p.replace(/^\/home\/[^/]+/, '~') : '—')
+const home = (p: string | null) => (p ? p.replace(/^(\/home\/[^/]+|\/Users\/[^/]+|[A-Za-z]:\\Users\\[^\\]+)/, '~') : '—')
 
 export function ListView(ui: UI, p: { sessions: SessionJson[]; filter: string | null; nowSec: number; cols: number }, h_: ListHandlers) {
   const { Box, Text, Button } = ui
   const w = Math.min(24, Math.max(7, ...p.sessions.map(s => s.name.length)))
   const sw = Math.max(6, ...p.sessions.map(s => stateLabel(s).length))
-  const room = Math.max(8, p.cols - (4 + 2 + w + 2 + sw + 2 + 6 + 2 + 2 + 2))
+  const room = Math.max(8, p.cols - (4 + 2 + w + 2 + sw + 2 + 6 + 2 + 2 + 2 + 9 + 6))
   const cut = (t: string) => (t.length <= room ? t : t.slice(0, room - 1) + '…')
   return (
     <Box flexDirection="column">
@@ -68,7 +82,7 @@ export function ListView(ui: UI, p: { sessions: SessionJson[]; filter: string | 
         Tmux sessions{p.filter ? ` · filter "${p.filter}"` : ''}
       </Text>
       <Text dimColor>{footerText(p.sessions)}</Text>
-      <Text dimColor>{'  ' + 'SESSION'.padEnd(w) + '  ' + 'STATE'.padEnd(sw) + '  TIME    RC  SUMMARY'}</Text>
+      <Text dimColor>{'  ' + 'SESSION'.padEnd(w) + '  ' + 'STATE'.padEnd(sw) + '  TIME    RC  COST     CTX   SUMMARY'}</Text>
       {p.sessions.map(s => (
         <Box key={'row-' + s.name}>
           <Text color={COLORS[s.state]}>{ICON[s.state] + ' '}</Text>
@@ -78,6 +92,8 @@ export function ListView(ui: UI, p: { sessions: SessionJson[]; filter: string | 
           <Text color={s.claude?.rc ? COLORS.rc : undefined} dimColor={!s.claude?.rc}>
             {'  ' + (s.claude?.rc ? 'RC' : '—') + '  '}
           </Text>
+          <Text dimColor>{costLabel(s.cost).padEnd(9)}</Text>
+          <Text dimColor>{(s.context?.percent != null ? `~${Math.round(s.context.percent)}%` : '?').padEnd(6)}</Text>
           <Text dimColor>{cut(s.summary)}</Text>
         </Box>
       ))}
@@ -110,10 +126,27 @@ export function DetailView(ui: UI, p: { info: SessionJson; nowSec: number }, hd:
       </Text>
       {block('Summary', s.summary)}
       {block('State', stateLabel(s) + (s.claude?.statusUpdatedAt ? ` · updated ${age(s.claude.statusUpdatedAt)}` : ''))}
-      {block('Time', `tmux: ${fmtDuration(p.nowSec - s.createdAt)}` + (s.claude?.etimeSec != null ? ` · claude: ${fmtDuration(s.claude.etimeSec)}` : ''))}
+      {block('Reason', s.reason ?? 'unknown')}
+      {block(
+        'Time',
+        [
+          s.pane === null ? '' : `tmux: ${fmtDuration(p.nowSec - s.createdAt)}`,
+          s.claude?.etimeSec != null ? `claude: ${fmtDuration(s.claude.etimeSec)}` : '',
+          s.durationSec != null ? `session: ${fmtDuration(s.durationSec)}` : '',
+          s.idleSec != null ? `idle: ${fmtDuration(s.idleSec)}` : '',
+        ].filter(Boolean).join(' · ') || 'unavailable',
+      )}
+      {block('Cost', s.cost ? `${costLabel(s.cost)} (${s.cost.source})` : 'unavailable')}
+      {block('Context (approximate)', contextBar(s.context))}
+      {block(
+        'Subagents',
+        s.subagents?.total ? `${s.subagents.total} total · ${s.subagents.running} running (can lag) · ${s.subagents.completed} completed` : 'none',
+        ...(s.subagents?.items ?? []).slice(0, 5).map(a => `${a.state}: ${a.description || a.id || '?'}`),
+      )}
+      {block('Files', s.files?.length ? s.files.join(', ') : 'none')}
       <Box flexDirection="column" marginTop={1}>
         <Text bold>Remote Control</Text>
-        <Text color={s.claude?.rc ? COLORS.rc : undefined}>{'  ' + (s.claude ? (s.claude.rc ? 'on' : 'off') : '—')}</Text>
+        <Text color={s.claude?.rc ? COLORS.rc : undefined}>{'  ' + (s.claude ? (s.claude.rc ? 'on' : s.claude.rcKnown === false ? 'unknown' : 'off') : '—')}</Text>
       </Box>
       {block('Run directory', home(s.runDir), ...(s.startScript ? ['script: ' + home(s.startScript)] : []), ...(s.taskFile ? ['task:   ' + home(s.taskFile)] : []))}
       {block('Worktree', home(s.cwd) + (s.branch ? ` @ ${s.branch}` : ''))}
@@ -253,11 +286,11 @@ export function HelpView(ui: UI) {
     '/sessions logs <name> [opts]   colored conversation (--tail N, --only user,claude,system,tools,',
     '                               --tools expanded, --search TEXT, --errors, --thinking, --page P)',
     '/sessions help                 this help',
-    'Run roots: TMUX_SESSIONS_RUN_ROOTS (colon-separated, default ~/projects)',
+    'Run roots: TMUX_SESSIONS_RUN_ROOTS (path-separator separated, default ~/projects)',
   ]
   return (
     <Box flexDirection="column">
-      <Text bold>Tmux sessions · help</Text>
+      <Text bold>Claude sessions · help</Text>
       {lines.map(l => (
         <Text>{l}</Text>
       ))}
